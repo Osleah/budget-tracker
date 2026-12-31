@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #eef2f3; --card: #fff; --ink: #14252b; --soft: #55676e; --line: #d5dee1;
+  --accent: #0c5c6c; --on-accent: #fff; --track: #dde6e8;
+  --good: #1f7a4d; --warn: #b26a00; --over: #c02b2b;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f181b; --card: #182429; --ink: #e9f0f2; --soft: #9db0b7; --line: #2b3b41;
+    --accent: #7fcbdb; --on-accent: #08252c; --track: #2a3a40;
+    --good: #4fbf86; --warn: #e5a13a; --over: #f07a75;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 system-ui, sans-serif; }
+main { max-width: 560px; margin: 0 auto; padding: 20px 16px 170px; }
+h1 { font-size: 24px; margin: 4px 0 16px; }
+h2 { font-size: 17px; margin: 28px 0 10px; }
+p { margin: 0 0 10px; }
+.soft { color: var(--soft); font-size: 14px; }
+.compare { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; margin: 0 0 12px; }
+.compare > div { min-width: 0; }
+.compare dt { color: var(--soft); font-size: 14px; }
+.compare dd { margin: 2px 0 0; font-size: 20px; font-weight: 650; }
+.compare.long dd { font-size: 15px; }
+.compare .mid { text-align: center; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+.compare .mid dd { font-size: 23px; } .compare.long .mid dd { font-size: 17px; }
+.compare .end { text-align: right; }
+.month { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 14px; }
+.month h1 { margin: 0; font-size: 21px; text-align: center; }
+.month button { width: 44px; padding: 0; font-size: 20px; }
+.cat { margin-bottom: 14px; } .cat:last-child { margin-bottom: 2px; }
+.cat .top { font-weight: 500; } .cat .meter { margin: 5px 0 0; } .cat i { background: var(--accent); }
+.item { padding: 12px 16px; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.item:last-child { border-bottom: 0; }
+.plus { color: var(--good); } .minus { color: var(--over); }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 10px; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); padding: 8px 16px; }
+button.main { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+button.danger { color: var(--over); }
+button:disabled { opacity: .55; cursor: default; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+button.row { display: flex; width: 100%; gap: 12px; justify-content: space-between; align-items: center; text-align: left; border-width: 0 0 1px; border-radius: 0; padding: 11px 16px; }
+button.row:last-child { border-bottom: 0; }
+.list { padding: 0; overflow: hidden; }
+.grow { min-width: 0; flex: 1; }
+.name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+button.budget { display: block; width: 100%; text-align: left; }
+.top { display: flex; justify-content: space-between; gap: 12px; font-weight: 600; }
+.meter { height: 10px; border-radius: 5px; background: var(--track); margin: 9px 0; overflow: hidden; }
+.meter i { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--good); }
+.warn i { background: var(--warn); } .over i { background: var(--over); }
+.notice { border-left: 5px solid var(--warn); }
+.link { color: var(--accent); }
+.dock { position: fixed; inset: auto 0 0; background: var(--card); border-top: 1px solid var(--line); padding: 10px 16px calc(8px + env(safe-area-inset-bottom)); }
+.dock > * { max-width: 528px; margin: 0 auto; }
+.dock .main { display: block; width: 100%; }
+nav { display: flex; margin-top: 6px !important; }
+nav button { flex: 1; border: 0; background: none; color: var(--soft); padding: 8px 2px; font-size: 15px; }
+nav button[aria-current=page] { color: var(--accent); font-weight: 650; }
+dialog { width: min(94vw, 460px); border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--ink); padding: 20px; }
+dialog::backdrop { background: rgb(0 0 0 / .5); }
+dialog h2 { margin-top: 0; }
+label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 12px; }
+label small { display: block; font-weight: 400; color: var(--soft); font-size: 13px; }
+input, select, textarea { display: block; width: 100%; min-height: 44px; margin-top: 4px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 9px; background: var(--bg); font-weight: 400; font-size: 16px; }
+input.big { font-size: 28px; font-weight: 600; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pair > * { min-width: 0; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.actions .main { flex: 1; }
+.error { color: var(--over); font-size: 14px; }
+code { overflow-wrap: anywhere; font-size: 14px; }
+#toast { position: fixed; left: 50%; bottom: 150px; transform: translateX(-50%); background: var(--ink); color: var(--bg); border-radius: 9px; padding: 10px 16px; max-width: 90vw; }
+</style>
+</head>
+<body>
+<main id="view" aria-live="polite"><p class="soft">Loading your budget…</p></main>
+<div class="dock">
+  <button class="main" id="addCash">Add cash</button>
+  <nav aria-label="Sections">
+    <button data-tab="home">Home</button>
+    <button data-tab="activity">Activity</button>
+    <button data-tab="budgets">Budgets</button>
+    <button data-tab="bills">Bills</button>
+    <button data-tab="settings">Settings</button>
+  </nav>
+</div>
+<dialog id="dialog"></dialog>
+<div id="toast" role="status" hidden></div>
+
+<script>
+const PAGE_VERSION = 6;
+let S = null, tab = 'home', search = '', month = ''; // month is empty for the current one
+const $ = id => document.getElementById(id);
+const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+// All text goes in as text, never as HTML, because merchant names come from emails.
+function el(tag, props = {}, ...kids) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k in node && k !== 'list') node[k] = v; else node.setAttribute(k, v);
+  }
+  node.append(...kids.flat().filter(k => k !== null && k !== undefined && k !== false));
+  return node;
+}
+const server = (fn, ...args) => new Promise((ok, fail) =>
+  google.script.run.withSuccessHandler(ok).withFailureHandler(fail)[fn](...args));
+
+const money = n => (n < 0 ? '−' : '') + S.settings.currency +
+  Math.abs(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const day = iso => new Date(iso + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+
+function toast(text) {
+  $('toast').textContent = text; $('toast').hidden = false;
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => $('toast').hidden = true, 3000);
+}
+
+function show(next) { if (next) tab = next; render(); if (next) scrollTo(0, 0); }
+
+function render() {
+  if (S.version !== PAGE_VERSION) S = { months: {}, bills: [], lastMonthByNow: null, ...S };
+  document.querySelectorAll('nav button').forEach(b =>
+    b.dataset.tab === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  $('view').replaceChildren(...{ home, activity, budgets, bills, settings }[tab]().filter(Boolean));
+}
+
+const signed = n => (n > 0 ? '+' : '') + money(n);
+
+function comparison() {
+  const now = shownMonth() === S.today.slice(0, 7);
+  const { spent, earned, cash } = totals(shownMonth());
+  const diff = Math.round((earned - spent) * 100) / 100;
+  const column = (label, value, cls, tone) => el('div', { className: cls }, el('dt', {}, label), el('dd', { className: 'num ' + (tone || '') }, value));
+  const long = Math.max(...[spent, earned, diff].map(n => signed(n).length)) > 10;
+  return [
+    el('div', { className: 'month' },
+      el('button', { 'aria-label': 'Previous month', disabled: shownMonth() <= firstMonth(), onclick: () => goMonth(-1) }, '\u2039'),
+      el('h1', {}, monthName(shownMonth(), true)),
+      el('button', { 'aria-label': 'Next month', disabled: now, onclick: () => goMonth(1) }, '\u203a')),
+    el('dl', { className: 'compare' + (long ? ' long' : '') },
+      column('Spent', money(spent), ''),
+      column('+ / \u2212', signed(diff), 'mid', diff > 0 ? 'plus' : diff < 0 ? 'minus' : ''),
+      column('Earned', money(earned), 'end')),
+    el('p', { className: 'soft' }, (diff > 0 ? `You ${now ? 'have ' : ''}earned ${money(diff)} more than you${now ? '\u2019ve' : ''} spent.`
+      : diff < 0 ? `You ${now ? 'have ' : ''}spent ${money(-diff)} more than you${now ? '\u2019ve' : ''} earned.` : 'Your spending and earnings are even.')
+      + (cash ? ` ${money(cash)} of your spending was cash.` : '')),
+    versus(now, spent),
+  ];
+}
+
+const shownMonth = () => month || S.today.slice(0, 7);
+const firstMonth = () => Object.keys(S.months).sort()[0] || S.today.slice(0, 7);
+const totals = key => S.months[key] || { spent: 0, earned: 0, cash: 0, categories: [] };
+const monthName = (key, year) => new Date(key + '-15T12:00:00').toLocaleDateString(undefined, { month: 'long', ...(year && { year: 'numeric' }) });
+function shift(key, by) {
+  const n = Number(key.slice(0, 4)) * 12 + Number(key.slice(5)) - 1 + by;
+  return Math.floor(n / 12) + '-' + String(n % 12 + 1).padStart(2, '0');
+}
+function goMonth(by) {
+  const key = shift(shownMonth(), by);
+  month = key === S.today.slice(0, 7) ? '' : key;
+  render();
+}
+
+function versus(now, spent) {
+  const before = shift(shownMonth(), -1);
+  if (!S.months[before]) return null;
+  const base = now ? S.lastMonthByNow : S.months[before].spent;
+  const gap = Math.round((spent - base) * 100) / 100;
+  const than = monthName(before) + (now ? ' at this point' : '');
+  return el('p', { className: 'soft' }, gap ? `Spending is ${money(Math.abs(gap))} ${gap < 0 ? 'lower' : 'higher'} than ${than}.` : `Spending is the same as ${than}.`);
+}
+
+function categories() {
+  const { categories: list, spent } = totals(shownMonth());
+  if (!list.length) return [];
+  const most = Math.max(...list.map(c => c.spent), 0.01);
+  return [el('h2', {}, 'Where it went'), el('div', { className: 'card' }, list.map(c =>
+    el('div', { className: 'cat' },
+      el('div', { className: 'top' }, el('span', { className: 'name' }, c.name),
+        el('span', { className: 'num' }, money(c.spent), spent > 0 && c.spent > 0 && el('span', { className: 'soft' }, ' \u00b7 ' + Math.round(c.spent / spent * 100) + '%'))),
+      el('div', { className: 'meter' }, el('i', { style: `width:${Math.max(0, c.spent / most * 100)}%` })))))];
+}
+
+const REPEATS = [['weekly', 'Every week'], ['biweekly', 'Every 2 weeks'], ['monthly', 'Every month'], ['yearly', 'Every year']];
+
+function dueList() {
+  const due = S.bills.flatMap(b => b.thisMonth.map(date => ({ b, date }))).sort((x, y) => x.date < y.date ? -1 : 1);
+  if (!due.length) return [];
+  const total = due.reduce((n, d) => n + d.b.amount, 0);
+  const { spent, earned } = totals(S.today.slice(0, 7));
+  return [el('h2', {}, 'Bills still to come'),
+    el('p', {}, `${money(total)} is due by the end of the month. After that, your + / \u2212 would be `, el('strong', { className: 'num' }, signed(Math.round((earned - spent - total) * 100) / 100)), '.'),
+    el('div', { className: 'card list' }, due.map(({ b, date }) => el('div', { className: 'item' },
+      el('span', { className: 'grow' }, el('span', { className: 'name' }, b.name),
+        el('span', { className: 'soft' }, `${money(b.amount)} \u00b7 ` + (date < S.today ? `was due ${day(date)}` : date === S.today ? 'due today' : `due ${day(date)}`))),
+      el('button', { onclick: e => busy(e.target, async () => { S = await server('payBill', { id: b.id, due: date }); render(); toast('Added to your spending'); }) }, 'Mark paid')))),
+    el('p', { className: 'soft' }, 'Bills clear on their own when the bank emails you the charge. Use Mark paid only for ones it doesn\u2019t email about.')];
+}
+
+function bills() {
+  return [el('h1', {}, 'Bills'),
+    S.bills.length ? el('div', { className: 'card list' }, [...S.bills].sort((a, b) => a.next < b.next ? -1 : 1).map(b =>
+      el('button', { className: 'row', onclick: () => editBill(b) },
+        el('span', { className: 'grow' }, el('span', { className: 'name' }, b.name),
+          el('span', { className: 'soft' }, `${REPEATS.find(r => r[0] === b.repeat)[1]} \u00b7 next ${day(b.next)}` + (b.paidThisMonth && !b.thisMonth.length ? ' \u00b7 paid this month' : ''))),
+        el('span', { className: 'num' }, money(b.amount)))))
+      : el('p', {}, 'Add rent, your phone and subscriptions once. Home will show what you\u2019ll have left after the ones still to come.'),
+    el('button', { onclick: () => editBill() }, 'Add a bill')];
+}
+
+function editBill(b) {
+  const spending = S.categories.filter(c => c !== 'Income' && c !== 'Transfers & withdrawals');
+  openDialog(b ? 'Edit bill' : 'Add a bill', form([
+    field('Name', input('name', b ? b.name : '', { maxLength: 80, autofocus: !b }), 'Use the name your bank shows for it, so the app can tell when it\u2019s paid.'),
+    field('Amount (' + S.settings.currency + ')', input('amount', b ? b.amount : '', { type: 'number', step: '0.01', min: '0', inputMode: 'decimal' }), 'If it varies, enter the usual amount.'),
+    el('div', { className: 'pair' },
+      field('Repeats', select('repeat', b ? b.repeat : 'monthly', REPEATS)),
+      field(b ? 'First due date' : 'Next due date', input('due', b ? b.due : S.today, { type: 'date' }))),
+    field('Category', select('category', b ? b.category : spending.includes('Bills') ? 'Bills' : spending[0], spending)),
+  ], 'saveBill', { id: b ? b.id : '' }, 'Bill saved', dialogButtons('Save', b && b.id, 'deleteBill', 'Bill deleted')));
+}
+
+function home() {
+  if (month) return [...comparison(), ...categories(), problem()];
+  return [
+    ...comparison(),
+    progress(),
+    !S.settings.sender && el('div', { className: 'card notice' },
+      el('p', {}, 'Tell the app which address your bank alerts come from, and it will start adding charges.'),
+      el('button', { onclick: () => show('settings') }, 'Connect bank alerts')),
+    problem(),
+    S.review.length > 0 && el('h2', {}, 'Check these charges'),
+    S.review.length > 0 && el('p', { className: 'soft' }, 'These don’t count toward a budget until you save them.'),
+    S.review.length > 0 && txList(S.review),
+    ...dueList(),
+    el('h2', {}, 'Budgets'),
+    ...budgetCards(),
+    ...categories(),
+    el('h2', {}, 'Recent'),
+    S.transactions.length ? txList(S.transactions.filter(t => t.status === 'ok').slice(0, 6)) : el('p', { className: 'soft' }, 'Charges and cash spending will show up here.'),
+  ];
+}
+
+// Brings in emails a batch at a time while the app is open. You can keep using it meanwhile.
+async function sync() {
+  if (sync.running || !S.settings.sender) return;
+  sync.running = true;
+  try {
+    for (;;) {
+      S = await server('checkNow');
+      if (!$('dialog').open && tab !== 'settings') render();
+      if (!S.settings.pending || S.settings.scanError || document.hidden) break;
+      await new Promise(r => setTimeout(r, 5000));
+    }
+  } catch (x) { toast(x.message); }
+  sync.running = false;
+}
+
+function progress() {
+  const n = S.settings.pending;
+  return n > 0 && el('div', { className: 'card' }, `Bringing in your bank emails: about ${n} left. You can keep using the app.`);
+}
+
+function problem() {
+  if (S.version !== PAGE_VERSION) return el('div', { className: 'card notice' },
+    el('p', {}, 'Code.gs and Index.html are different versions. Paste both files into Google again, then publish a new version.'));
+  const { scanError, notifyError } = S.settings;
+  if (!scanError && !notifyError) return null;
+  return el('div', { className: 'card notice' },
+    scanError && el('p', {}, 'Couldn’t check your email: ' + scanError),
+    notifyError && el('p', {}, notifyError + '. Budget alerts are retried every 5 minutes.'));
+}
+
+function txList(list) {
+  return el('div', { className: 'card list' }, list.map(t =>
+    el('button', { className: 'row', onclick: () => editTx(t) },
+      el('span', { className: 'grow' },
+        el('span', { className: 'name' }, t.merchant),
+        el('span', { className: 'soft name' }, [day(t.date), t.category, t.source === 'cash' ? 'Cash' : null, t.note].filter(Boolean).join(' · '))),
+      el('span', { className: 'num' + (t.category === 'Income' ? ' plus' : '') }, !t.amount ? 'No amount' : t.category === 'Income' ? signed(t.amount) : money(t.amount)))));
+}
+
+function budgetCards() {
+  if (!S.budgets.length) return [el('div', { className: 'card' },
+    el('p', {}, 'Set a limit for a week, a month or any dates you like. You’ll get a notification before you reach it.'),
+    el('button', { onclick: () => editBudget() }, 'Create a budget'))];
+  return S.budgets.map(b => {
+    const left = b.limit - b.spent;
+    const cls = b.level === 100 ? 'over' : b.level ? 'warn' : '';
+    const status = !b.active ? (S.today < b.from ? 'Not started' : 'Ended')
+      : left < 0 ? money(-left) + ' over' : left === 0 ? 'Limit reached' : money(left) + ' left' + (b.level ? ', getting close' : '');
+    return el('button', { className: 'card budget ' + cls, onclick: () => editBudget(b) },
+      el('span', { className: 'top' }, el('span', { className: 'name' }, b.name), el('span', { className: 'num' }, b.percent + '%')),
+      el('div', { className: 'meter' }, el('i', { style: `width:${Math.max(0, Math.min(100, b.percent))}%` })),
+      el('span', { className: 'soft' }, `${money(b.spent)} of ${money(b.limit)} · ${status}`), el('br'),
+      el('span', { className: 'soft' }, b.period === 'daily' ? 'Today' : `${day(b.from)} to ${day(b.to)}`));
+  });
+}
+
+function budgets() {
+  return [el('h1', {}, 'Budgets'), ...budgetCards(),
+    S.budgets.length > 0 && el('button', { onclick: () => editBudget() }, 'Create a budget')];
+}
+
+function activity() {
+  const results = el('div');
+  const fill = () => {
+    const q = search.toLowerCase();
+    const list = S.transactions.filter(t => (t.merchant + ' ' + t.category + ' ' + t.note + ' ' + t.source).toLowerCase().includes(q));
+    results.replaceChildren(list.length ? txList(list) : el('p', { className: 'soft' }, q ? 'Nothing matches that search.' : 'Nothing here yet.'));
+  };
+  fill();
+  return [el('h1', {}, 'Activity'),
+    el('label', {}, 'Search', el('input', { type: 'search', value: search, placeholder: 'Store, category or cash', oninput: e => { search = e.target.value; fill(); } })),
+    results];
+}
+
+const field = (label, input, hint) => el('label', {}, label, input, hint && el('small', {}, hint));
+const input = (name, value, more = {}) => el('input', { name, value: value ?? '', ...more });
+function select(name, value, options, more = {}) {
+  const list = options.map(o => Array.isArray(o) ? o : [o, o]);
+  if (value && !list.some(o => o[0] === String(value))) list.push([value, value]);
+  return el('select', { name, ...more }, list.map(([v, t]) => el('option', { value: v, selected: v === String(value) }, t)));
+}
+
+// Sends a form to the server and shows any problem next to the buttons.
+function form(kids, fn, extra, done, buttons) {
+  const error = el('p', { className: 'error', role: 'alert' });
+  return el('form', {
+    noValidate: true,
+    onsubmit: async e => {
+      e.preventDefault();
+      const f = e.target, data = { ...extra, ...Object.fromEntries(new FormData(f)) };
+      f.querySelectorAll('button').forEach(b => b.disabled = true);
+      error.textContent = '';
+      try { S = await server(fn, data); $('dialog').close(); render(); toast(done); if (fn === 'saveSettings') sync(); }
+      catch (x) { error.textContent = x.message; f.querySelectorAll('button').forEach(b => b.disabled = false); }
+    },
+  }, kids, error, buttons);
+}
+
+function openDialog(title, node) {
+  $('dialog').replaceChildren(el('h2', {}, title), node);
+  $('dialog').showModal();
+}
+
+function dialogButtons(save, id, fn, done) {
+  let armed = false;
+  return el('div', { className: 'actions' },
+    el('button', { className: 'main' }, save),
+    el('button', { type: 'button', onclick: () => $('dialog').close() }, 'Cancel'),
+    id && el('button', {
+      type: 'button', className: 'danger',
+      onclick: async e => {
+        const b = e.target;
+        if (!armed) { armed = true; b.textContent = 'Tap again to delete'; return; }
+        b.disabled = true;
+        try { S = await server(fn, id); $('dialog').close(); render(); toast(done); }
+        catch (x) { toast(x.message); b.disabled = false; }
+      },
+    }, 'Delete'));
+}
+
+function editTx(t) {
+  const cash = !t;
+  openDialog(cash ? 'Add cash' : t.status === 'review' ? 'Check this charge' : 'Edit transaction', form([
+    field('Amount (' + S.settings.currency + ')', input('amount', t && t.amount ? t.amount : '', { type: 'number', step: '0.01', inputMode: 'decimal', className: 'big', autofocus: cash }),
+      t && t.amount < 0 ? 'Negative amounts are refunds.' : null),
+    field('What was it?', input('merchant', t ? t.merchant : '', { maxLength: 80, placeholder: cash ? 'Farmers market' : '' })),
+    el('div', { className: 'pair' },
+      field('Category', select('category', t ? t.category : S.categories[0], S.categories)),
+      field('Date', input('date', t ? t.date : S.today, { type: 'date' }))),
+    field('Note (optional)', input('note', t ? t.note : '', { maxLength: 200 })),
+    cash && el('p', { className: 'soft' }, 'For cash you were paid, choose the Income category.'),
+    t && t.category === 'Income' && el('p', { className: 'soft' }, 'Is this a refund? Choose the category you bought it under, and it will come off your spending. For money moved between your own accounts, choose Transfers & withdrawals.'),
+    t && t.source === 'email' && el('p', { className: 'soft' }, 'If you change the category, future charges from this store will use it too.'),
+  ], 'saveTransaction', { id: t ? t.id : '' }, 'Saved', dialogButtons('Save', t && t.id, 'deleteTransaction', 'Deleted')));
+}
+
+function editBudget(b) {
+  const dates = el('div', { className: 'pair', hidden: !b || b.period !== 'custom' },
+    field('Starts', input('start', b ? b.start : S.today, { type: 'date' })),
+    field('Ends', input('end', b ? b.end : '', { type: 'date' })));
+  openDialog(b ? 'Edit budget' : 'Create a budget', form([
+    field('Limit (' + S.settings.currency + ')', input('limit', b ? b.limit : '', { type: 'number', step: '0.01', min: '0', inputMode: 'decimal', className: 'big', autofocus: !b })),
+    el('div', { className: 'pair' },
+      field('Spending on', select('category', b ? b.category : 'All', [['All', 'Everything'], ...S.categories.filter(c => c !== 'Income' && c !== 'Transfers & withdrawals')])),
+      field('Period', select('period', b ? b.period : 'monthly',
+        [['daily', 'Each day'], ['weekly', 'Each week'], ['monthly', 'Each month'], ['yearly', 'Each year'], ['custom', 'Chosen dates']],
+        { onchange: e => dates.hidden = e.target.value !== 'custom' }))),
+    dates,
+    field('Name (optional)', input('name', b ? b.name : '', { maxLength: 40 })),
+    field('Warn me early at (%)', input('warnAt', b ? b.warnAt : 80, { type: 'number', min: '1', max: '99', inputMode: 'numeric' }), 'You’ll also be notified at 100%.'),
+  ], 'saveBudget', { id: b ? b.id : '' }, 'Budget saved', dialogButtons('Save', b && b.id, 'deleteBudget', 'Budget deleted')));
+}
+
+function busy(button, work) {
+  button.disabled = true;
+  work().catch(x => toast(x.message)).finally(() => button.disabled = false);
+}
+
+function settings() {
+  const s = S.settings;
+  return [
+    el('h1', {}, 'Settings'), problem(),
+    form([
+      field('Bank alert sender', input('sender', s.sender, { inputMode: 'email', autocapitalize: 'none', placeholder: 'alerts@yourbank.com' }),
+        'Copy it from the From line of a charge alert. Separate several with commas.'),
+      field('Import charges since', input('importFrom', s.importFrom, { type: 'date' })),
+      el('div', { className: 'pair' },
+        field('Currency symbol', input('currency', s.currency, { maxLength: 4 })),
+        field('Week starts on', select('weekStart', String(s.weekStart), [['0', 'Sunday'], ['1', 'Monday']]))),
+      field('Categories', el('textarea', { name: 'categories', rows: 3, value: s.categories }), 'Separate with commas.'),
+    ], 'saveSettings', { tz: TZ }, 'Settings saved', el('div', { className: 'actions' }, el('button', { className: 'main' }, 'Save settings'))),
+
+    el('h2', {}, 'Notifications'),
+    el('p', {}, 'Your alerts use the free ntfy app. Subscribe to this private topic on your phone and PC:'),
+    el('div', { className: 'card' }, el('code', {}, s.topic)),
+    el('p', { className: 'soft' }, 'Keep it to yourself: anyone who has it can read your alerts. They include budget names and percentages, not amounts.'),
+    el('div', { className: 'actions' },
+      el('button', { onclick: () => navigator.clipboard.writeText(s.topic).then(() => toast('Copied'), () => toast('Press and hold the topic to copy it')) }, 'Copy topic'),
+      el('button', { onclick: e => busy(e.target, async () => { await server('sendTest'); toast('Test sent'); }) }, 'Send a test')),
+    el('p', {}, el('a', { className: 'link', href: 'https://ntfy.sh/' + s.topic, target: '_blank', rel: 'noopener' }, 'Open the topic in this browser')),
+
+    el('h2', {}, 'Bank emails'),
+    el('p', { className: 'soft' }, s.lastCheck ? 'Last checked ' + new Date(s.lastCheck).toLocaleString() : 'Not checked yet'),
+    el('button', { disabled: !s.sender, onclick: e => busy(e.target, async () => { S = await server('checkNow'); render(); toast('Email checked'); }) }, 'Check now'),
+    S.emails.length > 0 && el('div', { className: 'card', style: 'margin-top:12px' }, S.emails.map(m =>
+      el('p', {}, m.subject || '(no subject)', el('br'), el('span', { className: 'soft' }, day(m.date) + ' · ' + m.result)))),
+  ];
+}
+
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => S && show(b.dataset.tab));
+$('addCash').onclick = () => S && editTx();
+
+async function load() {
+  try { S = await server('getState', TZ); render(); if (S.settings.pending) sync(); }
+  catch (x) {
+    $('view').replaceChildren(el('p', {}, 'Your budget couldn’t load: ' + x.message), el('button', { onclick: load }, 'Try again'));
+  }
+}
+load();
+// Pick up new charges when you come back to the app.
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && S && tab !== 'settings' && !$('dialog').open) load();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<meta charset="utf-8"><title>Budget preview</title>
+<script>
+// Shows the real app with made-up data. Nothing here touches your Google account.
+fetch('../app/Index.html').then(r => r.text()).then(html => {
+  const head = '<head><meta name="viewport" content="width=device-width, initial-scale=1"><title>Budget preview</title>' +
+    '<script src="mocks.js"><\/script><script src="../app/Code.gs"><\/script><script src="sample.js"><\/script>';
+  document.open(); document.write(html.replace('<head>', () => head)); document.close();
+});
+</script>

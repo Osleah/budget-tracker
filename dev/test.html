@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<meta charset="utf-8"><title>Budget app tests</title>
+<pre id="out"></pre>
+<script src="mocks.js"></script>
+<script src="../app/Code.gs"></script>
+<script>
+const out = []; let failed = 0;
+function eq(name, got, want) {
+  const ok = JSON.stringify(got) === JSON.stringify(want);
+  if (!ok) failed++;
+  out.push((ok ? 'ok    ' : 'FAIL  ') + name + (ok ? '' : `\n      got  ${JSON.stringify(got)}\n      want ${JSON.stringify(want)}`));
+}
+const throws = (name, f) => { let t = false; try { f(); } catch { t = true; } eq(name, t, true); };
+const P = (s, b) => { const p = parseAlert_(s, b); return p.kind === 'ignore' ? 'ignore' : [p.kind, p.amount, p.merchant]; };
+
+try {
+// Made-up alerts in the styles banks commonly use.
+eq('subject style', P('You made a $12.34 transaction with STARBUCKS #123', 'Account ending in (...1234)\nMade on\nDec 30, 2026 at 2:03 PM ET\nMerchant\nSTARBUCKS #123\nAmount\n$12.34'), ['charge', 12.34, 'STARBUCKS #123']);
+eq('alert limit style', P('Credit card transaction exceeds alert limit you set', 'Your alert limit: $1.00\nAmount: $1,250.99\nDate: December 30, 2026\nWhere: BEST BUY'), ['charge', 1250.99, 'BEST BUY']);
+eq('sentence style', P('A new transaction was charged to your account', 'On December 30, 2026, at TRADER JOES, a pending authorization or purchase in the amount of $45.10 was placed on your card.'), ['charge', 45.1, 'TRADER JOES']);
+eq('merchant beside amount', P('Large Purchase Approved', 'Account Ending: 12345\nAMAZON MKTPL $88.00*\nWed, Dec 30, 2026'), ['charge', 88, 'AMAZON MKTPL']);
+eq('balance is not the amount', P('Debit card purchase', 'Available balance: $900.00\nA purchase of $7.50 at CORNER CAFE on 12/30 using card 1234.'), ['charge', 7.5, 'CORNER CAFE']);
+eq('euro comma decimals', P('Card transaction', 'Amount: 1.234,50 €\nMerchant: LIDL'), ['charge', 1234.5, 'LIDL']);
+eq('refund is negative', P('Refund from TARGET', 'A refund of $20.00 was posted.')[1], -20);
+eq('atm withdrawal', parseAlert_('ATM withdrawal', 'ATM withdrawal of $100.00').withdrawal, true);
+eq('bill payment ignored', P('Payment received', 'We received your payment of $500.00'), 'ignore');
+eq('deposit is income', P('Direct deposit posted', '$2,000.00 deposit'), ['income', 2000, 'Direct deposit posted']);
+eq('deposit promo ignored', P('Get more', 'Earn $300 when you set up direct deposit.'), 'ignore');
+eq('payer found', P('Account alert', 'Your account was credited $1,500.00 from ACME PAYROLL.'), ['income', 1500, 'ACME PAYROLL']);
+eq('declined ignored', P('Transaction alert', 'Your purchase of $30.00 at SHOP was declined.'), 'ignore');
+eq('charge without amount skipped', P('New transaction on your card', 'Sign in to view details.'), 'ignore');
+eq('unclear email with an amount still reviewed', P('Account notice', 'Amount: $12.00')[0], 'review');
+eq('marketing ignored', P('Meet your new app', 'Take a look.'), 'ignore');
+eq('html to text', P('Purchase alert', htmlToText_('<style>.a{b:$9}</style><table><tr><td>Amount</td><td>&#36;5.25</td></tr><tr><td>Merchant</td><td>BEN &amp; JERRY</td></tr></table>')), ['charge', 5.25, 'BEN & JERRY']);
+
+[['Account alert', 'Your account was credited $1,500.00 from ACME PAYROLL.'],
+ ['Transaction alert', 'A credit of $25.00 posted to your account.'],
+ ['Transaction alert', 'Transaction type: Credit\nAmount: $900.00'],
+ ['Credit alert', 'Amount: $900.00'],
+ ['Transaction alert', 'ACH credit transaction\nAmount: $900.00\nDescription: ACME INC'],
+ ['New transaction', 'Direct deposit of $2,000.00 from ACME'],
+ ['Payment alert', 'You received $40.00 from Sam'],
+ ['Paycheck is here', 'Transaction amount $2,000.00'],
+].forEach(([a, b]) => eq('money in: ' + a + ' / ' + b.split('\n')[0], P(a, b)[0], 'income'));
+[['Credit card purchase', 'Your credit card was charged $9.00 at SHOP.'],
+ ['Purchase alert', 'You made a credit card transaction of $9.00 at SHOP.'],
+ ['Transaction alert', 'Type: Credit card\nA purchase of $9.00 at SHOP.'],
+ ['Debit alert', 'A debit of $9.00 at SHOP.'],
+ ['Purchase alert', 'You received this email because of a $9.00 purchase at SHOP.'],
+].forEach(([a, b]) => eq('charge still counts: ' + b.split('\n')[0], P(a, b), ['charge', 9, 'SHOP']));
+eq('store refund still lowers spending', P('Refund', 'A refund of $20.00 was credited to your account.')[1], -20);
+
+// Card alerts that word credits and debits the same way.
+const own = (kind, place) => P('Transaction Posted for card ending in 1234.', `A transaction in the amount of $500.00 was made on 01/15/2026. Posted ${kind} for $500.00 at ${place}, SPRINGFIELD, IL for Debit card ending in 1234..`);
+eq('card alert: credit is income', own('credit', 'EXAMPLE CREDIT UNION'), ['income', 500, 'EXAMPLE CREDIT UNION']);
+eq('card alert: debit counts', own('debit', 'CORNER SHOP'), ['charge', 500, 'CORNER SHOP']);
+eq('card alert: transaction date', findDate_('was made on 01/15/2026. Posted'), '2026-01-15');
+eq('impossible date dropped', findDate_('made on 02/31/2026'), '');
+eq('date across year', chargeDate_('2026-12-30', '2027-01-02'), '2026-12-30');
+eq('unbelievable date ignored', chargeDate_('2025-12-30', '2027-01-02'), '2027-01-02');
+
+const R = (p, d, w = 0) => periodRange_({ period: p, start: '2026-12-20', end: '2027-01-05' }, d, w);
+eq('week from Sunday across year', R('weekly', '2027-01-01'), ['2026-12-27', '2027-01-02']);
+eq('week from Monday, on a Sunday', R('weekly', '2026-12-27', 1), ['2026-12-21', '2026-12-27']);
+eq('leap February', R('monthly', '2028-02-10'), ['2028-02-01', '2028-02-29']);
+eq('December', R('monthly', '2026-12-31'), ['2026-12-01', '2026-12-31']);
+eq('custom', R('custom', '2026-12-31'), ['2026-12-20', '2027-01-05']);
+
+eq('exact sender', fromBank_('Bank <alerts@bank.com>', ['alerts@bank.com']), true);
+eq('sender in display name rejected', fromBank_('"alerts@bank.com" <x@evil.com>', ['alerts@bank.com']), false);
+eq('look-alike domain rejected', fromBank_('a@notbank.com', ['bank.com']), false);
+
+setup(); setup();
+eq('setup twice keeps one trigger', Fake.triggers.length, 1);
+const today = getState('UTC').today;
+const cash = (amount, category = 'Groceries', more = {}) => saveTransaction({ amount, category, merchant: 'Market', date: today, ...more });
+saveBudget({ limit: 100, category: 'Groceries', period: 'monthly', warnAt: 80 });
+cash(79.99); eq('no alert under warning', Fake.pushes.length, 0);
+cash(0.01); eq('warning at exactly 80%', Fake.pushes.map(p => p.title), ['Groceries: getting close']);
+cash(5); eq('no repeat', Fake.pushes.length, 1);
+cash(500, 'Fun'); eq('other category not counted', Fake.pushes.length, 1);
+Fake.pushStatus = 429; cash(15); eq('failed push reported', !!getState().settings.notifyError, true);
+Fake.pushStatus = 200; checkBank(); eq('failed push retried', Fake.pushes[1].title, 'Groceries: limit reached');
+checkBank(); eq('limit alert sent once', Fake.pushes.length, 2);
+eq('push has no amounts', /[$]|100\.00/.test(JSON.stringify(Fake.pushes)), false);
+throws('zero amount refused', () => cash(0));
+throws('bad custom dates refused', () => saveBudget({ limit: 5, period: 'custom', warnAt: 80, start: '2026-02-02', end: '2026-02-01' }));
+eq('lock released after error', getState().today, today);
+
+const before = getState().monthTotal;
+const now = Date.now();
+fakeEmail('e1', 'Purchase alert', 'A purchase of $10.00 at JOES HARDWARE on 12/30.', { time: now - 5000 });
+fakeEmail('e2', 'Purchase alert', '<p>Amount: $4.00</p><p>Merchant: =HYPERLINK("x")</p>', { html: true, bytes: true, time: now - 4000 });
+fakeEmail('e3', 'ATM withdrawal', 'ATM withdrawal of $200.00', { time: now - 3000 });
+fakeEmail('e4', 'Purchase alert', 'A purchase of $10.00 at JOES HARDWARE on 12/30.', { time: now - 2000 });
+fakeEmail('e5', 'Purchase alert', 'A purchase of $999.00 at SCAM', { from: 'alerts@examplebank.com <x@evil.com>', time: now - 1000 });
+saveSettings({ sender: 'alerts@examplebank.com', importFrom: today, currency: '$', weekStart: 0, categories: 'Groceries, Fun, Home, Other', tz: 'UTC' });
+let s = checkNow();
+eq('imports and counts right charges', Math.round((s.monthTotal - before) * 100) / 100, 14);
+eq('duplicate held for review', s.review.map(t => t.merchant), ['JOES HARDWARE']);
+eq('formula made harmless', s.transactions.find(t => t.id === 'e2').merchant[0], 'H');
+const calls = Fake.gmailCalls; checkNow();
+eq('emails read once', Fake.gmailCalls, calls);
+deleteTransaction('e1');
+saveTransaction({ id: 'e4', amount: 10, merchant: 'JOES HARDWARE', category: 'Home', date: today });
+deleteTransaction('e2');
+fakeEmail('e6', 'Purchase alert', 'A purchase of $3.00 at JOES HARDWARE on 12/30.');
+s = checkNow();
+eq('category remembered', s.transactions.find(t => t.id === 'e6').category, 'Home');
+eq('deleted charge stays deleted', s.transactions.some(t => t.id === 'e2'), false);
+// A paycheck imported by the old version, plus an edited charge that must survive the cleanup.
+fakeEmail('old', 'Your statement is ready', 'Balance: $1,500.00');
+append_('Transactions', [{ id: 'old', date: today, amount: -1500, merchant: 'ACME', category: 'Other', source: 'email', status: 'ok', time: 1 }]);
+append_('EmailLog', [{ emailId: 'old', date: today, subject: 'Account alert', result: 'Added' }]);
+const st = settings_(); delete st.filter; saveSettings_(st);
+const count = getState().transactions.length;
+s = checkNow();
+eq('cleanup removes only the paycheck', [s.transactions.length, s.transactions.some(t => t.id === 'old')], [count - 1, false]);
+eq('cleanup keeps edits', s.transactions.find(t => t.id === 'e4').category, 'Home');
+eq('log corrected', read_('EmailLog').find(e => e.emailId === 'old').result, SKIPPED);
+const calls2 = Fake.gmailCalls; checkNow(); eq('cleanup runs once', Fake.gmailCalls, calls2);
+// Income
+const m0 = getState();
+fakeEmail('pay', 'Direct deposit posted', 'Direct deposit of $2,000.00 from ACME INC.');
+append_('EmailLog', [{ emailId: 'pay', date: today, subject: 'Direct deposit posted', result: OLD_SKIPPED }]);
+fakeEmail('gone', 'Direct deposit posted', 'Direct deposit of $70.00 from ACME INC.');
+append_('EmailLog', [{ emailId: 'gone', date: today, subject: 'x', result: 'Added' }]);
+fakeEmail('ref', 'Transaction alert', 'Posted credit for $30.00 at TARGET, SPRINGFIELD, IL');
+s = checkNow();
+eq('skipped paycheck comes back, deleted one does not', s.monthEarned - m0.monthEarned, 2030);
+eq('income is not spending', s.monthTotal, m0.monthTotal);
+eq('income leaves budgets alone', s.budgets[0].spent, m0.budgets[0].spent);
+s = saveTransaction({ id: 'ref', amount: 30, merchant: 'TARGET', category: 'Fun', date: today });
+eq('credit marked as refund lowers spending', [s.monthEarned - m0.monthEarned, Math.round((s.monthTotal - m0.monthTotal) * 100) / 100], [2000, -30]);
+fakeEmail('ref2', 'Transaction alert', 'Posted credit for $5.00 at TARGET, SPRINGFIELD, IL');
+s = checkNow();
+eq('later refund remembered', [s.transactions.find(t => t.id === 'ref2').amount, s.transactions.find(t => t.id === 'ref2').category], [-5, 'Fun']);
+fakeEmail('buy', 'Transaction alert', 'Posted debit for $8.00 at TARGET, SPRINGFIELD, IL');
+s = checkNow();
+eq('purchases there are unaffected', [s.transactions.find(t => t.id === 'buy').amount, s.transactions.find(t => t.id === 'buy').category], [8, 'Other']);
+s = saveTransaction({ amount: 50, merchant: 'Babysitting', category: 'Income', date: today });
+eq('cash earned', s.monthEarned - m0.monthEarned, 2050);
+// Transfers between own accounts
+eq('card alert: internal transfer in', own('credit', 'INTERNAL TRANSFER'), 'ignore');
+eq('card alert: internal transfer out', own('debit', 'Internal Transfer'), 'ignore');
+[['Deposit alert', 'A deposit of $50.00 was made. Transfer from savings.'], ['Transaction alert', 'Transfer of $50.00 to your checking account'], ['Withdrawal alert', 'Withdrawal of $50.00. Transfer to Share 0001']]
+  .forEach(([a, b]) => eq('transfer ignored: ' + b, P(a, b), 'ignore'));
+eq('pay by ACH transfer still counts', P('Deposit alert', 'ACH credit of $900.00. Transfer from ACME INC')[0], 'income');
+eq('payment to a person still counts', P('Transaction alert', 'Debit of $25.00. Transfer to Sam Lee')[0], 'charge');
+fakeEmail('tr', 'Transaction alert', 'Posted credit for $77.00 at INTERNAL TRANSFER, SPRINGFIELD, IL');
+append_('Transactions', [{ id: 'tr', date: today, amount: 77, merchant: 'INTERNAL TRANSFER', category: INCOME, source: 'email', status: 'ok', time: 1 }]);
+append_('EmailLog', [{ emailId: 'tr', date: today, subject: 'x', result: 'Added' }]);
+const st2 = settings_(); st2.filter = 4; st2.cleaning = 4; saveSettings_(st2);
+const n2 = getState(); s = checkNow();
+eq('imported transfer removed, nothing else', [s.transactions.length - n2.transactions.length, Math.round((s.monthEarned - n2.monthEarned) * 100) / 100], [-1, -77]);
+// Emails with no amount left over from an earlier version
+const n4 = getState();
+['na1', 'na2'].forEach(id => {
+  append_('Transactions', [{ id, date: today, amount: 0, merchant: 'Unknown merchant', category: 'Other', source: 'email', status: 'review', time: 5 }]);
+  append_('EmailLog', [{ emailId: id, date: today, subject: 'x', result: 'Needs your review' }]);
+});
+eq('two waiting', getState().review.length, n4.review.length + 2);
+s = checkNow();
+eq('no-amount entries cleared, nothing else', [s.review.length, s.transactions.length, s.monthTotal], [n4.review.length, n4.transactions.length, n4.monthTotal]);
+eq('their log entries corrected', read_('EmailLog').filter(e => /^na/.test(e.emailId)).map(e => e.result), [SKIPPED, SKIPPED]);
+// A big import: 600 emails at half a second each, far more than one run can handle
+const base = getState();
+for (let i = 0; i < 600; i++) fakeEmail('big' + i, 'Transaction alert', `Posted debit for $1.00 at SHOP ${i}, SPRINGFIELD, IL`, { time: realNow() - i * 1000 });
+Fake.slow = 500; Fake.broken = 'big300';
+s = checkNow();
+eq('first run stops in time', [s.settings.pending > 400, s.settings.pending < 600], [true, true]);
+eq('no lock left behind', [!!Fake.locked, !!Fake.importing], [false, false]);
+Fake.locked = true; eq('app opens while something is saving', getState('UTC').today, today); Fake.locked = false;
+Fake.importing = true; const c3 = Fake.gmailCalls; checkNow(); eq('second import does not pile on', Fake.gmailCalls, c3); Fake.importing = false;
+let runs = 0; while (getState().settings.pending > 1 && runs++ < 20) checkBank();
+eq('finishes over several runs, bad email aside', [Math.round((getState().monthTotal - base.monthTotal) * 100) / 100, getState().settings.pending], [599, 1]);
+Fake.broken = ''; checkBank();
+eq('bad email retried, nothing doubled', [Math.round((getState().monthTotal - base.monthTotal) * 100) / 100, getState().settings.pending], [600, 0]);
+const st3 = settings_(); st3.filter = 1; st3.cleaning = 1; saveSettings_(st3);
+checkNow(); const p1 = getState().settings.pending; checkNow(); const p2 = getState().settings.pending;
+eq('recheck makes progress each run', p2 < p1 && p1 > 0, true);
+runs = 0; while (settings_().filter !== FILTER_VERSION && runs++ < 20) checkBank();
+eq('recheck finishes and keeps everything', [settings_().filter, Math.round((getState().monthTotal - base.monthTotal) * 100) / 100], [FILTER_VERSION, 600]);
+Fake.slow = 0; Fake.clock = 0;
+// Months and categories
+const T = (date, amount, category, more = {}) => ({ id: date + amount + category, date, amount, category, merchant: 'X', source: 'email', status: 'ok', time: 1, ...more });
+const hist = [T('2026-11-05', 100, 'Fun'), T('2026-11-28', 50, 'Groceries'), T('2026-11-10', 900, INCOME), T('2026-12-02', 30, 'Groceries', { source: 'cash' }),
+  T('2026-12-03', 40, NOT_COUNTED), T('2026-12-04', 5, 'Fun', { status: 'review' }), T('2026-12-05', 80, 'Fun'), T('2026-12-06', -20, 'Fun')];
+const mm = months_(hist, '2026-12-15');
+eq('past month totals', [mm.totals['2026-11'].spent, mm.totals['2026-11'].earned], [150, 900]);
+eq('categories biggest first, refund taken off', mm.totals['2026-12'].categories, [{ name: 'Fun', spent: 60 }, { name: 'Groceries', spent: 30 }]);
+eq('same days last month', mm.lastMonthByNow, 100);
+eq('no last month', months_([], '2026-12-15').lastMonthByNow, null);
+// Bills
+const B = (repeat, due, more = {}) => ({ id: repeat, name: 'City Power', amount: 60, repeat, due, category: 'Bills', ...more });
+eq('monthly on the 31st in February', dueDates_(B('monthly', '2026-12-31'), '2027-02'), ['2027-02-28']);
+eq('nothing before first due date', dueDates_(B('monthly', '2026-12-31'), '2026-11'), []);
+eq('every 2 weeks across year', dueDates_(B('biweekly', '2026-12-18'), '2027-01'), ['2027-01-01', '2027-01-15', '2027-01-29']);
+eq('yearly', [dueDates_(B('yearly', '2026-03-10'), '2027-03'), dueDates_(B('yearly', '2026-03-10'), '2027-04')], [['2027-03-10'], []]);
+const bs = (b, tx, now = '2026-12-15') => { const r = billStatus_([].concat(b), tx, now)[0]; return [r.thisMonth, r.next, r.paidThisMonth]; };
+eq('unpaid bill', bs(B('monthly', '2026-12-20'), []), [['2026-12-20'], '2026-12-20', false]);
+eq('charge with a different amount pays by name', bs(B('monthly', '2026-12-12'), [T('2026-12-13', 71.2, 'Bills', { merchant: 'CITY POWER CO 0042' })]), [[], '2027-01-12', true]);
+eq('unrelated charge does not', bs(B('monthly', '2026-12-12'), [T('2026-12-13', 71.2, 'Bills', { merchant: 'Cafe' })])[2], false);
+eq('one charge pays one weekly bill', bs(B('weekly', '2026-12-01'), [T('2026-12-02', 60, 'Bills')])[0].length, 4);
+eq('early January payment', bs(B('monthly', '2026-12-02'), [T('2026-12-02', 60, 'Bills'), T('2026-12-30', 60, 'Bills')], '2026-12-30'), [[], '2027-02-02', true]);
+// An existing sheet from an older version has no Bills tab.
+fakeBook.deleteSheet(fakeBook.getSheetByName('Bills'));
+eq('Bills sheet added on upgrade', getState().bills, []);
+s = saveBill({ name: 'Rent', amount: 900, category: 'Other', repeat: 'monthly', due: today });
+const m1 = s.monthTotal;
+eq('new bill is due', s.bills[0].thisMonth, [today]);
+s = payBill({ id: s.bills[0].id, due: today });
+eq('mark paid adds spending and clears it', [Math.round(s.monthTotal - m1), s.bills[0].thisMonth.length], [900, 0]);
+throws('bill without a name refused', () => saveBill({ amount: 5, repeat: 'monthly', due: today }));
+Fake.gmailError = 'no access'; eq('email problem shown', checkNow().settings.scanError, 'no access'); Fake.gmailError = '';
+} catch (e) { failed++; out.push('CRASH ' + e.stack); }
+document.getElementById('out').textContent = (failed ? failed + ' FAILED' : 'ALL ' + out.length + ' PASSED') + '\n\n' + out.join('\n');
+</script>
